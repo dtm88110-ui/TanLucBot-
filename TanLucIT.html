@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiện ích Free Fire</title>
+  <style>
+    :root {
+      --bg: #111216;
+      --card: #1b1d24;
+      --card-2: #232630;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #b91c1c;
+      --border: #2e323f;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 16px; max-width: 540px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 18px; }
+    .brand { font-weight: 800; font-size: 15px; letter-spacing: 0.4px; }
+    .controls { display: flex; gap: 6px; }
+    button { background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 11px; font-size: 13px; cursor: pointer; }
+    button.active { background: var(--accent); border-color: #dc2626; font-weight: 600; }
+    h1 { font-size: 24px; margin-bottom: 6px; }
+    .desc { color: var(--muted); font-size: 14px; line-height: 1.45; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 24px; }
+    .tile { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 8px; text-align: center; font-size: 13px; font-weight: 600; }
+    .tile.active { background: var(--accent); border-color: #ef4444; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .panel h2 { font-size: 18px; margin-bottom: 6px; }
+    .row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    input, select { background: var(--card-2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">PRO SCRIM DOLLA</div>
+    <div class="controls">
+      <button id="langBtn" onclick="toggleLang()">English</button>
+      <button onclick="location.reload()">↻</button>
+    </div>
+  </div>
+
+  <h1 id="pageTitle">Tiện ích Free Fire</h1>
+  <p class="desc" id="pageDesc">Tra cứu tuyển thủ, theo dõi xếp hạng và tổng hợp kết quả thi đấu.</p>
+
+  <div class="grid" id="tabGrid">
+    <button class="tile active" data-tab="score" onclick="switchTab('score')">Tính điểm</button>
+    <button class="tile" data-tab="ban" onclick="switchTab('ban')">Check Ban</button>
+    <button class="tile" data-tab="info" onclick="switchTab('info')">Check Info</button>
+    <button class="tile" data-tab="rank" onclick="switchTab('rank')">Tính rank</button>
+    <button class="tile" data-tab="combo" onclick="switchTab('combo')">Combo kỹ năng</button>
+    <button class="tile" data-tab="event" onclick="switchTab('event')">Sự kiện FF</button>
+  </div>
+
+  <div class="panel" id="contentPanel"></div>
+
+  <script>
+    const rankPoints = { 1: 12, 2: 9, 3: 8, 4: 7, 5: 6, 6: 5, 7: 4, 8: 3, 9: 2, 10: 1, 11: 0, 12: 0 };
+    let teams = [
+      { name: "Team Alpha", top: 1, kills: 7 },
+      { name: "Team Bravo", top: 2, kills: 5 }
+    ];
+
+    function getTabFromUrl() {
+      const params = new URLSearchParams(location.search);
+      return params.get("tab") || "score";
+    }
+
+    function switchTab(tab) {
+      const url = new URL(location.href);
+      url.searchParams.set("tab", tab);
+      history.replaceState(null, "", url);
+
+      document.querySelectorAll(".tile").forEach(el => {
+        el.classList.toggle("active", el.dataset.tab === tab);
+      });
+
+      const panel = document.getElementById("contentPanel");
+      if (tab === "score") {
+        renderScoreTab(panel);
+      } else {
+        const labels = {
+          ban: "Check Ban — Nhập ID cần kiểm tra trạng thái.",
+          info: "Check Info — Nhập ID để xem thông tin hồ sơ.",
+          rank: "Tính rank — Nhập mức rank hiện tại và điểm mục tiêu.",
+          combo: "Combo kỹ năng — Gợi ý bộ kỹ năng nhân vật theo lối chơi.",
+          event: "Sự kiện FF — Tổng hợp lịch và mốc sự kiện trong game."
+        };
+        panel.innerHTML = `<h2>${document.querySelector(`.tile[data-tab="${tab}"]`).innerText}</h2><p class="desc" style="margin-top:8px">${labels[tab]}</p>`;
+      }
+    }
+
+    function renderScoreTab(panel) {
+      panel.innerHTML = `
+        <h2>Match Center</h2>
+        <p class="desc">Điểm thi đấu Free Fire · Giờ Việt Nam</p>
+        <div class="row">
+          <input id="teamName" placeholder="Tên đội" />
+          <select id="teamTop">
+            ${[1,2,3,4,5,6,7,8,9,10,11,12].map(n => `<option value="${n}">Top ${n}</option>`).join("")}
+          </select>
+          <input id="teamKills" type="number" min="0" value="0" style="width:76px" placeholder="Kill" />
+          <button class="active" onclick="addTeam()">Thêm</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Đội</th><th>Top</th><th>Kill</th><th>Tổng</th></tr>
+          </thead>
+          <tbody id="scoreBody"></tbody>
+        </table>
+      `;
+      renderRows();
+    }
+
+    function addTeam() {
+      const name = document.getElementById("teamName").value.trim() || `Team ${teams.length + 1}`;
+      const top = Number(document.getElementById("teamTop").value);
+      const kills = Math.max(0, Number(document.getElementById("teamKills").value) || 0);
+      teams.push({ name, top, kills });
+      document.getElementById("teamName").value = "";
+      document.getElementById("teamKills").value = "0";
+      renderRows();
+    }
+
+    function renderRows() {
+      const tbody = document.getElementById("scoreBody");
+      const sorted = [...teams]
+        .map(t => ({ ...t, total: (rankPoints[t.top] || 0) + t.kills }))
+        .sort((a, b) => b.total - a.total);
+
+      tbody.innerHTML = sorted.map(t => `
+        <tr>
+          <td>${t.name}</td>
+          <td>#${t.top}</td>
+          <td>${t.kills}</td>
+          <td><strong>${t.total}</strong></td>
+        </tr>
+      `).join("");
+    }
+
+    let isEn = false;
+    function toggleLang() {
+      isEn = !isEn;
+      document.getElementById("langBtn").innerText = isEn ? "Tiếng Việt" : "English";
+      document.getElementById("pageTitle").innerText = isEn ? "Free Fire Utilities" : "Tiện ích Free Fire";
+      document.getElementById("pageDesc").innerText = isEn
+        ? "Player lookup, rankings, and match result summaries."
+        : "Tra cứu tuyển thủ, theo dõi xếp hạng và tổng hợp kết quả thi đấu.";
+    }
+
+    switchTab(getTabFromUrl());
+  </script>
+</body>
+</html>
+ parts) {
+      let lastError = "Không gọi được API";
+
+      for (const model of FAST_MODELS) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: SYSTEM_INSTRUCTION }]
+              },
+              contents: [{ role: "user", parts }]
+            })
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            lastError = data?.error?.message || `HTTP ${res.status}`;
+            continue; // Thử model tiếp theo
+          }
+
+          const answer = data?.candidates?.[0]?.content?.parts
+            ?.map(p => p.text || "")
+            .join("\n")
+            .trim();
+
+          if (answer) {
+            return { text: answer, model };
+          }
+        } catch (err) {
+          lastError = err.message;
+        }
+      }
+
+      throw new Error(lastError);
+    }
+
+    async function solveHomework() {
+      const apiKey = getActiveApiKey();
+      const text = document.getElementById("promptInput").value.trim();
+      const file = document.getElementById("imageInput").files[0];
+      const resultArea = document.getElementById("resultArea");
+      const resultContent = document.getElementById("resultContent");
+      const badge = document.getElementById("engineBadge");
+      const btn = document.getElementById("solveBtn");
+
+      if (!text && !file) {
+        alert("Vui lòng chọn ảnh bài tập hoặc nhập đề bài!");
+        return;
+      }
+
+      if (!apiKey) {
+        openKeyModal();
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Đang phân tích và giải bài...";
+      resultArea.style.display = "block";
+      badge.className = "badge badge-local";
+      badge.textContent = "Đang kết nối Gemini...";
+      resultContent.textContent = "Vui lòng chờ 1-3 giây...";
+
+      try {
+        const parts = [];
+        parts.push({
+          text: text || "Hãy đọc nội dung bài tập trong ảnh đính kèm và giải chi tiết."
+        });
+
+        if (file) {
+          const imagePart = await fileToInlineData(file);
+          parts.push(imagePart);
+        }
+
+        const result = await callGeminiWithFallback(apiKey, parts);
+        badge.className = "badge badge-ai";
+        badge.textContent = `Trợ Lý AI (${result.model})`;
+        resultContent.textContent = result.text;
+      } catch (err) {
+        badge.className = "badge badge-local";
+        badge.textContent = "Lỗi kết nối API";
+        resultContent.textContent =
+          "Không gọi được Gemini AI.\n" +
+          "Chi tiết lỗi: " + err.message + "\n\n" +
+          "Gợi ý kiểm tra:\n" +
+          "- Đảm bảo mã API Key đúng định dạng chuẩn (thường bắt đầu bằng AIza...).\n" +
+          "- Kiểm tra kết nối mạng hoặc bấm 'Cài đặt API Key' để nhập lại key khác.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Giải bài tập ngay";
+      }
+    }
+  </script>
+</body>
+</html>
+ụp ảnh
+              </button>
+            </div>
+          </div>
+
+          <!-- Hidden File Inputs -->
+          <input
+            type="file"
+            id="galleryFileInput"
+            accept="image/*,.heic,.heif"
+            class="hidden"
+          />
+          <input
+            type="file"
+            id="imageFileInput"
+            accept="image/*"
+            capture="environment"
+            class="hidden"
+          />
+
+          <!-- Dropzone -->
+          <div
+            id="dropZone"
+            tabindex="0"
+            role="button"
+            aria-label="Khu vực tải hoặc dán ảnh đề bài"
+            class="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 p-4 text-center transition hover:border-brand-700/60 hover:bg-slate-50 focus:border-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-700/20"
+          >
+            <p id="dropZoneText" class="text-xs font-semibold text-slate-600 sm:text-sm">
+              Kéo thả ảnh vào đây, bấm <span class="font-bold text-brand-700">Chọn ảnh từ máy</span>, hoặc dán ảnh trực tiếp (<span class="font-bold">Ctrl + V</span>).
+            </p>
+            <p class="mt-1 text-[11px] text-slate-400">
+              Ảnh sẽ được tự động tối ưu kích thước (tối đa 1152px) để tải nhanh và rõ nét.
+            </p>
+          </div>
+
+          <!-- Image Preview Card -->
+          <div
+            id="imagePreviewCard"
+            class="mt-3 hidden rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4"
+          >
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div class="flex min-w-0 items-center gap-3">
+                <img
+                  id="imagePreviewThumb"
+                  src=""
+                  alt="Xem trước ảnh bài tập"
+                  class="h-20 w-20 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"
+                />
+                <div class="min-w-0">
+                  <p id="imageFileName" class="truncate text-xs font-bold text-slate-900 sm:text-sm"></p>
+                  <p id="imageMetaInfo" class="mt-0.5 text-xs text-slate-500"></p>
+                  <p id="imageStatusNote" class="mt-1 text-[11px] font-semibold text-emerald-700"></p>
+                </div>
+              </div>
+              <button
+                type="button"
+                id="removeImageBtn"
+                class="cursor-pointer self-start rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 sm:self-center"
+              >
+                Xóa ảnh
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inline Status / Warning Banner (replaces alert/confirm) -->
+        <div
+          id="statusNotice"
+          role="status"
+          class="hidden rounded-xl border px-4 py-3 text-xs font-semibold sm:text-sm"
+        ></div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-col gap-2.5 pt-1 sm:flex-row sm:items-center">
+          <button
+            type="submit"
+            id="solveBtn"
+            class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand-700 px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-brand-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:flex-1"
+          >
+            <span>Giải bài tập ngay</span>
+          </button>
+          <button
+            type="button"
+            id="resetBtn"
+            class="inline-flex w-full cursor-pointer items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:bg-slate-50 sm:w-auto"
+          >
+            Làm mới
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Loading Indicator -->
+    <section
+      id="loadingCard"
+      class="mt-5 hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+      aria-live="polite"
+    >
+      <div class="flex items-center gap-3">
+        <div
+          class="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-brand-700 border-t-transparent"
+        ></div>
+        <div>
+          <p id="loadingText" class="text-sm font-bold text-brand-900">
+            Đang phân tích đề bài và trình bày lời giải...
+          </p>
+          <p class="text-xs text-slate-500">
+            Vui lòng đợi trong giây lát.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result Card -->
+    <section
+      id="resultCard"
+      class="mt-5 hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+      aria-live="polite"
+    >
+      <div class="flex flex-col gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base font-extrabold text-brand-900 sm:text-lg">
+              Kết quả giải bài
+            </h2>
+            <span
+              id="engineBadge"
+              class="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-700"
+            >
+              Trợ Lý AI
+            </span>
+          </div>
+          <p id="resultMeta" class="mt-0.5 text-xs text-slate-500"></p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="copyResultBtn"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-100"
+          >
+            <span>Sao chép kết quả</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="copyNotice" class="mt-3 hidden rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800">
+        Đã sao chép toàn bộ nội dung lời giải vào bộ nhớ tạm.
+      </div>
+
+      <!-- Rendered 4-Section Solution -->
+      <article
+        id="solutionOutput"
+        class="solution-prose mt-4 text-sm sm:text-[15px]"
+      ></article>
+
+      <!-- Follow-up Q&A Thread -->
+      <div id="followUpListWrap" class="mt-6 hidden space-y-3 border-t border-slate-100 pt-5">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+          Trao đổi thêm về bài tập này
+        </h3>
+        <div id="followUpList" class="space-y-3"></div>
+      </div>
+
+      <!-- Follow-up Input Form -->
+      <form id="followUpForm" class="mt-5 border-t border-slate-100 pt-4">
+        <label for="followUpInput" class="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-slate-600">
+          Hỏi thêm về bài tập này
+        </label>
+        <div class="flex flex-col gap-2.5 sm:flex-row">
+          <input
+            type="text"
+            id="followUpInput"
+            placeholder="Ví dụ: Giải thích kỹ hơn bước 2, hoặc thử lại với giá trị khác..."
+            class="w-full flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 transition focus:border-brand-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-700/20"
+          />
+          <button
+            type="submit"
+            id="followUpBtn"
+            class="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand-800 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Gửi câu hỏi
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- CSKH Support Card -->
+    <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 class="text-sm font-extrabold text-brand-900">
+            Hỗ trợ học tập &amp; CSKH — Pham Tan Luc - IT
+          </h3>
+          <p class="mt-0.5 text-xs text-slate-500">
+            Cần hỗ trợ giải bài, tư vấn sử dụng hoặc liên hệ trực tiếp, hãy nhắn Zalo hoặc Facebook.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <a
+            href="https://zalo.me/0349321219"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-xl bg-brand-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-800"
+          >
+            <span>Zalo CSKH: 0349321219</span>
+          </a>
+          <a
+            href="https://www.facebook.com/search/top?q=Ph%E1%BA%A1m%20T%E1%BA%A5n%20L%E1%BB%B1c"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-100"
+          >
+            <span>FB: Phạm Tấn Lực</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Top-of-script embedded configuration constants (zero UI configuration controls).
+    const API_KEY_CỦA_BẠN = "";
+    const EMBEDDED_API_KEY = "";
+    const EMBEDDED_SERVER_ENDPOINT = "";
+    const GEMINI_MODEL_NAME = "gemini-2.5-flash";
+    const GEMINI_SYSTEM_INSTRUCTION =
+      "Bạn là Trợ Lý AI Giải Bài Tập Thông Minh của Pham Tan Luc - IT. Hãy giải bài tập chính xác, rõ ràng bằng tiếng Việt, sử dụng định dạng Markdown và LaTeX ($...$ hoặc $$...$$) cho công thức toán/khoa học, và luôn trình bày đủ 4 mục: 1. Tóm tắt đề bài & Dữ kiện; 2. Phương pháp & Công thức áp dụng; 3. Lời giải từng bước; 4. Đáp số cuối cùng.";
+
+    (function () {
+      "use strict";
+
+      const MAX_IMAGE_DIMENSION = 1152;
+      const JPEG_QUALITY = 0.72;
+
+      const state = {
+        speedMode: "fast", // "fast" | "detail"
+        imageData: null,   // { name, type, width, height, dataUrl, originalSizeKB, finalSizeKB, note }
+        lastContext: null, // { subject, speedMode, question, hasImage, imageName, imageData, markdown }
+        followUps: []      // Array<{ question, answer }>
+      };
+
+      // DOM elements
+      const form = document.getElementById("homeworkForm");
+      const subjectSelect = document.getElementById("subjectSelect");
+      const speedFastBtn = document.getElementById("speedFastBtn");
+      const speedDetailBtn = document.getElementById("speedDetailBtn");
+      const questionInput = document.getElementById("questionInput");
+      const fillSampleBtn = document.getElementById("fillSampleBtn");
+
+      const choosePhotoBtn = document.getElementById("choosePhotoBtn");
+      const capturePhotoBtn = document.getElementById("capturePhotoBtn");
+      const galleryFileInput = document.getElementById("galleryFileInput");
+      const imageFileInput = document.getElementById("imageFileInput");
+      const dropZone = document.getElementById("dropZone");
+      const imagePreviewCard = document.getElementById("imagePreviewCard");
+      const imagePreviewThumb = document.getElementById("imagePreviewThumb");
+      const imageFileName = document.getElementById("imageFileName");
+      const imageMetaInfo = document.getElementById("imageMetaInfo");
+      const imageStatusNote = document.getElementById("imageStatusNote");
+      const removeImageBtn = document.getElementById("removeImageBtn");
+
+      const statusNotice = document.getElementById("statusNotice");
+      const solveBtn = document.getElementById("solveBtn");
+      const resetBtn = document.getElementById("resetBtn");
+
+      const loadingCard = document.getElementById("loadingCard");
+      const loadingText = document.getElementById("loadingText");
+
+      const resultCard = document.getElementById("resultCard");
+      const engineBadge = document.getElementById("engineBadge");
+      const resultMeta = document.getElementById("resultMeta");
+      const copyResultBtn = document.getElementById("copyResultBtn");
+      const copyNotice = document.getElementById("copyNotice");
+      const solutionOutput = document.getElementById("solutionOutput");
+
+      const followUpListWrap = document.getElementById("followUpListWrap");
+      const followUpList = document.getElementById("followUpList");
+      const followUpForm = document.getElementById("followUpForm");
+      const followUpInput = document.getElementById("followUpInput");
+      const followUpBtn = document.getElementById("followUpBtn");
+
+      // Inline status message helper (never uses alert/confirm)
+      function showNotice(message, level = "info") {
+        if (!message) {
+          statusNotice.textContent = "";
+          statusNotice.className = "hidden rounded-xl border px-4 py-3 text-xs font-semibold sm:text-sm";
+          return;
+        }
+
+        const palette =
+          level === "error"
+            ? "border-rose-200 bg-rose-50 text-rose-800"
+            : level === "warn"
+            ? "border-amber-200 bg-amber-50 text-amber-900"
+            : "border-blue-200 bg-blue-50 text-brand-900";
+
+        statusNotice.textContent = message;
+        statusNotice.className = `rounded-xl border px-4 py-3 text-xs font-semibold sm:text-sm ${palette}`;
+      }
+
+      function setSpeedMode(mode) {
+        state.speedMode = mode === "detail" ? "detail" : "fast";
+        const isFast = state.speedMode === "fast";
+
+        speedFastBtn.className = isFast
+          ? "cursor-pointer rounded-lg bg-brand-700 px-3 py-2 text-xs font-bold text-white shadow-sm transition"
+          : "cursor-pointer rounded-lg px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-white/70";
+
+        speedDetailBtn.className = !isFast
+          ? "cursor-pointer rounded-lg bg-brand-700 px-3 py-2 text-xs font-bold text-white shadow-sm transition"
+          : "cursor-pointer rounded-lg px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-white/70";
+      }
+
+      function setLoading(isLoading, message = "Đang phân tích đề bài và trình bày lời giải...") {
+        solveBtn.disabled = isLoading;
+        loadingText.textContent = message;
+        if (isLoading) {
+          loadingCard.classList.remove("hidden");
+        } else {
+          loadingCard.classList.add("hidden");
+        }
+      }
+
+      function estimateBase64Bytes(dataUrl) {
+        if (!dataUrl || typeof dataUrl !== "string") return 0;
+        const commaIdx = dataUrl.indexOf(",");
+        if (commaIdx === -1) return 0;
+        const b64 = dataUrl.slice(commaIdx + 1);
+        return Math.round((b64.length * 3) / 4);
+      }
+
+      function readFileAsDataUrl(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("Không thể đọc tệp ảnh từ thiết bị."));
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function loadImageElement(src) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => reject(new Error("Không thể giải mã hình ảnh."));
+          img.src = src;
+        });
+      }
+
+      // Resize and compress image client-side up to MAX_IMAGE_DIMENSION with safe fallback
+      async function processImageFile(file) {
+        const originalSizeKB = Math.max(1, Math.round((file.size || 0) / 1024));
+        const rawDataUrl = await readFileAsDataUrl(file);
+        const safeName = file.name && file.name.trim() ? file.name.trim() : "anh-bai-tap.jpg";
+        const safeType = file.type && file.type.trim() ? file.type.trim() : "image/jpeg";
+
+        try {
+          const img = await loadImageElement(rawDataUrl);
+          const origW = img.naturalWidth || img.width || 0;
+          const origH = img.naturalHeight || img.height || 0;
+
+          if (!origW || !origH) {
+            const fallbackKB = Math.max(1, Math.round(estimateBase64Bytes(rawDataUrl) / 1024));
+            return {
+              name: safeName,
+              type: safeType,
+              width: 0,
+              height: 0,
+              dataUrl: rawDataUrl,
+              originalSizeKB,
+              finalSizeKB: fallbackKB,
+              note: "Đã tiếp nhận ảnh gốc."
+            };
+          }
+
+          let targetW = origW;
+          let targetH = origH;
+          if (Math.max(origW, origH) > MAX_IMAGE_DIMENSION) {
+            if (origW >= origH) {
+              targetW = MAX_IMAGE_DIMENSION;
+              targetH = Math.max(1, Math.round((origH * MAX_IMAGE_DIMENSION) / origW));
+            } else {
+              targetH = MAX_IMAGE_DIMENSION;
+              targetW = Math.max(1, Math.round((origW * MAX_IMAGE_DIMENSION) / origH));
+            }
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext("2d");
+
+          if (!ctx) {
+            return {
+              name: safeName,
+              type: safeType,
+              width: origW,
+              height: origH,
+              dataUrl: rawDataUrl,
+              originalSizeKB,
+              finalSizeKB: originalSizeKB,
+              note: "Đã tải ảnh lên trực tiếp."
+            };
+          }
+
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          const compressedUrl = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+          const finalSizeKB = Math.max(1, Math.round(estimateBase64Bytes(compressedUrl) / 1024));
+
+          return {
+            name: safeName,
+            type: "image/jpeg",
+            width: targetW,
+            height: targetH,
+            dataUrl: compressedUrl,
+            originalSizeKB,
+            finalSizeKB,
+            note:
+              origW !== targetW || origH !== targetH
+                ? `Đã nén gọn về ${targetW}×${targetH}px (${originalSizeKB} KB → ${finalSizeKB} KB).`
+                : `Đã tối ưu ảnh ${targetW}×${targetH}px (${finalSizeKB} KB).`
+          };
+        } catch (_err) {
+          const fallbackKB = Math.max(1, Math.round(estimateBase64Bytes(rawDataUrl) / 1024));
+          return {
+            name: safeName,
+            type: safeType,
+            width: 0,
+            height: 0,
+            dataUrl: rawDataUrl,
+            originalSizeKB,
+            finalSizeKB: fallbackKB,
+            note: "Đã tải ảnh lên (chế độ tương thích dự phòng)."
+          };
+        }
+      }
+
+      function renderImagePreview() {
+        if (!state.imageData) {
+          imagePreviewCard.classList.add("hidden");
+          imagePreviewThumb.src = "";
+          imageFileName.textContent = "";
+          imageMetaInfo.textContent = "";
+          imageStatusNote.textContent = "";
+          return;
+        }
+
+        const info = state.imageData;
+        imagePreviewThumb.src = info.dataUrl;
+        imageFileName.textContent = info.name;
+        const dimLabel = info.width && info.height ? `${info.width}×${info.height}px • ` : "";
+        imageMetaInfo.textContent = `${dimLabel}Dung lượng: ${info.finalSizeKB} KB`;
+        imageStatusNote.textContent = info.note || "Sẵn sàng gửi cùng đề bài.";
+        imagePreviewCard.classList.remove("hidden");
+      }
+
+      async function handleFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        const file = fileList[0];
+
+        const isImageMime = file.type && file.type.startsWith("image/");
+        const isImageExt = /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name || "");
+        if (!isImageMime && !isImageExt) {
+          showNotice("Vui lòng chọn tệp hình ảnh hợp lệ (JPG, PNG, WEBP, HEIC...).", "warn");
+          return;
+        }
+
+        showNotice("");
+        try {
+          const processed = await processImageFile(file);
+          state.imageData = processed;
+          renderImagePreview();
+        } catch (err) {
+          showNotice(err && err.message ? err.message : "Không thể xử lý ảnh đã chọn.", "error");
+        }
+      }
+
+      function parseDataUrl(dataUrl) {
+        if (!dataUrl || typeof dataUrl !== "string") return null;
+        const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+        if (!match) return null;
+        return {
+          mimeType: match[1] || "image/jpeg",
+          base64: match[2]
+        };
+      }
+
+      function buildPrompt({ subject, speedMode, question, hasImage, followUpQuestion, history }) {
+        const styleRule =
+          speedMode === "detail"
+            ? "Trình bày CHI TIẾT từng bước, giải thích rõ lý do biến đổi, công thức và kiểm tra kết quả."
+            : "Trình bày NGẮN GỌN, súc tích, đi thẳng vào các bước giải chính và đáp số.";
+
+        const sections = [
+          `Môn học: ${subject}.`,
+          styleRule,
+          "Hãy luôn chia rõ 4 mục sau:",
+          "### 1. Tóm tắt đề bài & Dữ kiện",
+          "### 2. Phương pháp & Công thức áp dụng",
+          "### 3. Lời giải từng bước",
+          "### 4. Đáp số cuối cùng"
+        ];
+
+        if (question) {
+          sections.push(`Đề bài:\n${question}`);
+        } else if (hasImage) {
+          sections.push("Hãy đọc rõ nội dung bài tập trong ảnh đính kèm và giải chính xác.");
+        }
+
+        if (followUpQuestion) {
+          if (Array.isArray(history) && history.length > 0) {
+            const prev = history
+              .slice(-4)
+              .map((item) => `Câu hỏi thêm: ${item.question}\nGiải đáp: ${item.answer}`)
+              .join("\n\n");
+            sections.push(`Ngữ cảnh các câu hỏi thêm trước đó:\n${prev}`);
+          }
+          sections.push(`Câu hỏi bổ sung của người dùng: ${followUpQuestion}`);
+        }
+
+        return sections.join("\n\n");
+      }
+
+      // Call Gemini API using API_KEY_CỦA_BẠN || EMBEDDED_API_KEY
+      async function callEmbeddedGemini({ subject, speedMode, question, imageData, followUpQuestion, history }) {
+        const apiKey = String(API_KEY_CỦA_BẠN || EMBEDDED_API_KEY || "").trim();
+        if (!apiKey) return null;
+
+        const promptText = buildPrompt({
+          subject,
+          speedMode,
+          question,
+          hasImage: Boolean(imageData),
+          followUpQuestion,
+          history
+        });
+
+        const parts = [{ text: promptText }];
+        const parsedImg = imageData ? parseDataUrl(imageData.dataUrl) : null;
+        if (parsedImg) {
+          parts.push({
+            inlineData: {
+              mimeType: parsedImg.mimeType,
+              data: parsedImg.base64
+            }
+          });
+        }
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 25000);
+
+        try {
+          const model = String(GEMINI_MODEL_NAME || "gemini-2.5-flash").trim();
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            model
+          )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: GEMINI_SYSTEM_INSTRUCTION }]
+              },
+              contents: [{ role: "user", parts }],
+              generationConfig: {
+                temperature: speedMode === "detail" ? 0.35 : 0.2
+              }
+            }),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+
+          if (!res.ok) return null;
+          const json = await res.json();
+          const outParts = json?.candidates?.[0]?.content?.parts;
+          if (!Array.isArray(outParts)) return null;
+
+          const text = outParts
+            .map((p) => (typeof p?.text === "string" ? p.text : ""))
+            .join("")
+            .trim();
+          return text || null;
+        } catch (_err) {
+          clearTimeout(timeout);
+          return null;
+        }
+      }
+
+      // Fallback call to EMBEDDED_SERVER_ENDPOINT when configured
+      async function callEmbeddedServer(payload) {
+        const endpoint = String(EMBEDDED_SERVER_ENDPOINT || "").trim();
+        if (!endpoint) return null;
+
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 20000);
+
+        try {
+          const res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+
+          if (!res.ok) return null;
+          const data = await res.json();
+          const answer =
+            data && (data.solution || data.answer || data.result || data.markdown || data.text);
+          return typeof answer === "string" && answer.trim() ? answer.trim() : null;
+        } catch (_err) {
+          clearTimeout(timeout);
+          return null;
+        }
+      }
+
+      // Local fallback solver for quadratic equations and arithmetic expressions
+      function tryLocalMathSolver(rawText) {
+        const cleaned = String(rawText || "").trim();
+        if (!cleaned) return null;
+
+        // 1. Quadratic equation: ax^2 + bx + c = 0
+        const eqMatch = cleaned
+          .replace(/\s+/g, "")
+          .match(/^([+-]?\d*(?:\.\d+)?)x\^2([+-]\d*(?:\.\d+)?)?x([+-]\d+(?:\.\d+)?)?=0$/i);
+        if (eqMatch) {
+          const parseCoeff = (str, fallback) => {
+            if (!str || str === "+") return fallback;
+            if (str === "-") return -fallback;
+            return parseFloat(str);
+          };
+          const a = parseCoeff(eqMatch[1], 1);
+          const b = parseCoeff(eqMatch[2], 0);
+          const c = parseFloat(eqMatch[3] || "0");
+
+          if (!Number.isNaN(a) && a !== 0 && !Number.isNaN(b) && !Number.isNaN(c)) {
+            const delta = b * b - 4 * a * c;
+            const fmt = (n) => Number(n.toFixed(6)).toString();
+            let steps = `Phương trình bậc hai có hệ số $a = ${fmt(a)}$, $b = ${fmt(b)}$, $c = ${fmt(c)}$.\n\nTính biệt thức $\\Delta = b^2 - 4ac = (${fmt(b)})^2 - 4(${fmt(a)})(${fmt(c)}) = ${fmt(delta)}$.`;
+            let finalAns = "";
+
+            if (delta < 0) {
+              steps += `\n\nVì $\\Delta < 0$ nên phương trình vô nghiệm thực.`;
+              finalAns = "Phương trình vô nghiệm thực.";
+            } else if (Math.abs(delta) < 1e-12) {
+              const x0 = -b / (2 * a);
+              steps += `\n\nVì $\\Delta = 0$ nên phương trình có nghiệm kép:\n$$x_1 = x_2 = -\\frac{b}{2a} = ${fmt(x0)}$$`;
+              finalAns = `$$x = ${fmt(x0)}$$`;
+            } else {
+              const sqrtD = Math.sqrt(delta);
+              const x1 = (-b - sqrtD) / (2 * a);
+              const x2 = (-b + sqrtD) / (2 * a);
+              steps += `\n\nVì $\\Delta > 0$ nên phương trình có hai nghiệm phân biệt:\n$$x_1 = \\frac{-b - \\sqrt{\\Delta}}{2a} = ${fmt(x1)}$$\n$$x_2 = \\frac{-b + \\sqrt{\\Delta}}{2a} = ${fmt(x2)}$$`;
+              finalAns = `$$x_1 = ${fmt(x1)}, \\quad x_2 = ${fmt(x2)}$$`;
+            }
+
+            return {
+              summary: `Giải phương trình bậc hai: \`${cleaned}\`.`,
+              method: "Sử dụng công thức nghiệm của phương trình bậc hai $ax^2 + bx + c = 0$ ($a \\neq 0$) thông qua biệt thức $\\Delta = b^2 - 4ac$.",
+              steps,
+              answer: finalAns
+            };
+          }
+        }
+
+        // 2. Arithmetic expression with digits and + - * / ^ ( )
+        const exprCandidate = cleaned
+          .replace(/^(tính|giải|kết quả của|tính giá trị)\s*[:\-]?\s*/i, "")
+          .replace(/×/g, "*")
+          .replace(/÷/g, "/")
+          .replace(/\^/g, "**")
+          .trim();
+
+        if (/^[0-9+\-*/().\s**]+$/.test(exprCandidate) && /[0-9]/.test(exprCandidate)) {
+          try {
+            const evaluated = Function(`"use strict"; return (${exprCandidate});`)();
+            if (typeof evaluated === "number" && Number.isFinite(evaluated)) {
+              const formatted = Number(evaluated.toFixed(8)).toString();
+              return {
+                summary: `Tính giá trị biểu thức số học: \`${cleaned}\`.`,
+                method: "Thực hiện phép tính theo thứ tự ngoặc trước, lũy thừa, nhân chia, cộng trừ.",
+                steps: `Biến đổi và tính trực tiếp biểu thức \`${cleaned}\` thu được giá trị **${formatted}**.`,
+                answer: `$$${formatted}$$`
+              };
+            }
+          } catch (_err) {
+            // Fall through to general local response
+          }
+        }
+
+        return null;
+      }
+
+      // Local fallback solver when neither embedded key nor embedded endpoint is active
+      function solveLocally({ subject, speedMode, question, imageData }) {
+        const mathHit = !imageData ? tryLocalMathSolver(question) : null;
+
+        const summary = mathHit
+          ? mathHit.summary
+          : question
+          ? `Môn **${subject}** — Đề bài: \`${question}\`${imageData ? ` (kèm ảnh \`${imageData.name}\`)` : ""}.`
+          : `Môn **${subject}** — Đã tiếp nhận ảnh đề bài \`${imageData ? imageData.name : "đính kèm"}\`.`;
+
+        const method = mathHit
+          ? mathHit.method
+          : speedMode === "detail"
+          ? "Phân tích đầy đủ giả thiết, xác định công thức/quy tắc nền tảng của môn học và triển khai từng bước rõ ràng."
+          : "Xác định phương pháp trọng tâm, biến đổi ngắn gọn và nêu đáp án chính xác.";
+
+        const steps = mathHit
+          ? mathHit.steps
+          : imageData
+          ? `Ảnh bài tập **${imageData.name}** đã được xử lý trên trình duyệt. Để nhận lời giải chi tiết tự động cho toàn bộ nội dung trong ảnh hoặc bài tập nâng cao, bạn có thể nhắn **Zalo CSKH: 0349321219** hoặc **FB: Phạm Tấn Lực** để được hỗ trợ ngay.`
+          : `Đề bài đã được ghi nhận ở chế độ **${speedMode === "detail" ? "Chi tiết" : "Nhanh gọn"}**. Nếu cần giải sâu hơn hoặc kiểm tra từng bước cho dạng bài này, hãy liên hệ **Zalo CSKH: 0349321219** hoặc **FB: Phạm Tấn Lực**.`;
+
+        const answer = mathHit
+          ? mathHit.answer
+          : "Đã xử lý trên bộ giải cục bộ — liên hệ **Zalo CSKH: 0349321219** nếu cần hỗ trợ thêm.";
+
+        return [
+          `### 1. Tóm tắt đề bài & Dữ kiện\n${summary}`,
+          `### 2. Phương pháp & Công thức áp dụng\n${method}`,
+          `### 3. Lời giải từng bước\n${steps}`,
+          `### 4. Đáp số cuối cùng\n${answer}`
+        ].join("\n\n");
+      }
+
+      // Render Markdown safely with DOMPurify and typeset LaTeX with MathJax
+      async function renderMarkdown(container, markdownText) {
+        const rawHtml =
+          window.marked && typeof window.marked.parse === "function"
+            ? window.marked.parse(markdownText)
+            : markdownText.replace(/\n/g, "<br>");
+
+        const cleanHtml =
+          window.DOMPurify && typeof window.DOMPurify.sanitize === "function"
+            ? window.DOMPurify.sanitize(rawHtml)
+            : rawHtml;
+
+        container.innerHTML = cleanHtml;
+
+        if (window.MathJax && typeof window.MathJax.typesetPromise === "function") {
+          try {
+            await window.MathJax.typesetPromise([container]);
+          } catch (_err) {
+            // Ignore MathJax typesetting hiccups on plain text
+          }
+        }
+      }
+
+      async function renderFollowUps() {
+        if (!state.followUps.length) {
+          followUpListWrap.classList.add("hidden");
+          followUpList.innerHTML = "";
+          return;
+        }
+
+        followUpListWrap.classList.remove("hidden");
+        followUpList.innerHTML = "";
+
+        for (const item of state.followUps) {
+          const card = document.createElement("div");
+          card.className = "rounded-xl border border-slate-200 bg-slate-50 p-3.5 sm:p-4";
+
+          const qEl = document.createElement("p");
+          qEl.className = "text-xs font-extrabold text-brand-900 sm:text-sm";
+          qEl.textContent = `Câu hỏi: ${item.question}`;
+
+          const aEl = document.createElement("div");
+          aEl.className = "solution-prose mt-2 text-xs sm:text-sm";
+
+          card.appendChild(qEl);
+          card.appendChild(aEl);
+          followUpList.appendChild(card);
+
+          await renderMarkdown(aEl, item.answer);
+        }
+      }
+
+      async function handleSolveSubmit(event) {
+        event.preventDefault();
+        showNotice("");
+        copyNotice.classList.add("hidden");
+
+        const subject = subjectSelect.value || "Tự động nhận diện";
+        const question = questionInput.value.trim();
+        const hasImage = Boolean(state.imageData);
+
+        if (!question && !hasImage) {
+          showNotice(
+            "Vui lòng nhập nội dung đề bài hoặc tải/chụp ảnh bài tập trước khi bấm Giải bài tập ngay.",
+            "warn"
+          );
+          return;
+        }
+
+        setLoading(true, "Đang phân tích đề bài và trình bày lời giải...");
+
+        try {
+          const geminiAnswer = await callEmbeddedGemini({
+            subject,
+            speedMode: state.speedMode,
+            question,
+            imageData: state.imageData
+          });
+
+          const serverAnswer =
+            geminiAnswer ||
+            (await callEmbeddedServer({
+              subject,
+              speedMode: state.speedMode,
+              question,
+              image: state.imageData
+                ? {
+                    name: state.imageData.name,
+                    type: state.imageData.type,
+                    dataUrl: state.imageData.dataUrl
+                  }
+                : null
+            }));
+
+          const finalMarkdown =
+            serverAnswer ||
+            solveLocally({
+              subject,
+              speedMode: state.speedMode,
+              question,
+              imageData: state.imageData
+            });
+
+          state.lastContext = {
+            subject,
+            speedMode: state.speedMode,
+            question,
+            hasImage,
+            imageName: state.imageData ? state.imageData.name : "",
+            imageData: state.imageData,
+            markdown: finalMarkdown
+          };
+          state.followUps = [];
+          await renderFollowUps();
+
+          if (geminiAnswer) {
+            engineBadge.textContent = "Trợ Lý AI (Gemini)";
+          } else if (serverAnswer) {
+            engineBadge.textContent = "Máy Chủ AI";
+          } else {
+            engineBadge.textContent = "Bộ Giải Cục Bộ";
+          }
+
+          const modeLabel = state.speedMode === "detail" ? "Chi tiết" : "Nhanh gọn";
+          const imgLabel = state.imageData ? ` • Ảnh: ${state.imageData.name}` : "";
+          resultMeta.textContent = `Môn: ${subject} • Chế độ: ${modeLabel}${imgLabel}`;
+
+          await renderMarkdown(solutionOutput, finalMarkdown);
+
+          resultCard.classList.remove("hidden");
+          resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function handleFollowUpSubmit(event) {
+        event.preventDefault();
+        const followQ = followUpInput.value.trim();
+        if (!followQ) {
+          showNotice("Hãy nhập câu hỏi thêm về bài tập này.", "warn");
+          return;
+        }
+        if (!state.lastContext) {
+          showNotice("Hãy giải một bài tập trước khi đặt câu hỏi tiếp nối.", "warn");
+          return;
+        }
+
+        followUpBtn.disabled = true;
+        try {
+          let reply = await callEmbeddedGemini({
+            subject: state.lastContext.subject,
+            speedMode: state.lastContext.speedMode,
+            question: state.lastContext.question,
+            imageData: state.lastContext.imageData || null,
+            followUpQuestion: followQ,
+            history: state.followUps
+          });
+
+          if (!reply) {
+            reply = await callEmbeddedServer({
+              type: "followup",
+              context: {
+                subject: state.lastContext.subject,
+                speedMode: state.lastContext.speedMode,
+                question: state.lastContext.question,
+                hasImage: state.lastContext.hasImage,
+                imageName: state.lastContext.imageName
+              },
+              followUpQuestion: followQ,
+              history: state.followUps
+            });
+          }
+
+          if (!reply) {
+            const topicLabel =
+              state.lastContext.question || state.lastContext.imageName || "bài tập hiện tại";
+            reply =
+              `Về câu hỏi \`${followQ}\` cho **${topicLabel}** (môn **${state.lastContext.subject}**):\n\n` +
+              `- Kiểm tra lại từng bước biến đổi, điều kiện xác định và đơn vị tính.\n` +
+              `- Nếu cần giải thích sâu hơn, hãy liên hệ **Zalo CSKH: 0349321219** hoặc **FB: Phạm Tấn Lực**.`;
+          }
+
+          state.followUps.push({
+            question: followQ,
+            answer: reply
+          });
+          followUpInput.value = "";
+          await renderFollowUps();
+        } finally {
+          followUpBtn.disabled = false;
+        }
+      }
+
+      function copyTextFallback(text) {
+        try {
+          const temp = document.createElement("textarea");
+          temp.value = text;
+          temp.setAttribute("readonly", "");
+          temp.style.position = "fixed";
+          temp.style.opacity = "0";
+          document.body.appendChild(temp);
+          temp.select();
+          const ok = document.execCommand("copy");
+          document.body.removeChild(temp);
+          return Boolean(ok);
+        } catch (_err) {
+          return false;
+        }
+      }
+
+      function handleCopyResult() {
+        if (!state.lastContext || !state.lastContext.markdown) return;
+
+        let fullText = state.lastContext.markdown;
+        if (state.followUps.length > 0) {
+          const extra = state.followUps
+            .map((f, idx) => `--- Câu hỏi thêm ${idx + 1}: ${f.question}\n${f.answer}`)
+            .join("\n\n");
+          fullText = `${fullText}\n\n${extra}`;
+        }
+
+        const copied = copyTextFallback(fullText);
+        if (copied) {
+          copyNotice.textContent = "Đã sao chép toàn bộ nội dung lời giải vào bộ nhớ tạm.";
+          copyNotice.className =
+            "mt-3 rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800";
+          copyNotice.classList.remove("hidden");
+        } else {
+          copyNotice.textContent = "Không thể tự động sao chép trên trình duyệt này; hãy bôi đen và sao chép thủ công.";
+          copyNotice.className =
+            "mt-3 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900";
+          copyNotice.classList.remove("hidden");
+        }
+      }
+
+      function handleResetAll() {
+        form.reset();
+        subjectSelect.value = "Tự động nhận diện";
+        setSpeedMode("fast");
+        state.imageData = null;
+        state.lastContext = null;
+        state.followUps = [];
+
+        galleryFileInput.value = "";
+        imageFileInput.value = "";
+        renderImagePreview();
+        showNotice("");
+        copyNotice.classList.add("hidden");
+        resultCard.classList.add("hidden");
+        loadingCard.classList.add("hidden");
+        followUpListWrap.classList.add("hidden");
+        followUpList.innerHTML = "";
+        followUpInput.value = "";
+      }
+
+      // Event bindings
+      speedFastBtn.addEventListener("click", () => setSpeedMode("fast"));
+      speedDetailBtn.addEventListener("click", () => setSpeedMode("detail"));
+
+      fillSampleBtn.addEventListener("click", () => {
+        questionInput.value = "x^2 - 5x + 6 = 0";
+        showNotice("Đã điền đề bài mẫu: x^2 - 5x + 6 = 0.");
+      });
+
+      choosePhotoBtn.addEventListener("click", () => {
+        galleryFileInput.value = "";
+        galleryFileInput.click();
+      });
+
+      capturePhotoBtn.addEventListener("click", () => {
+        imageFileInput.value = "";
+        imageFileInput.click();
+      });
+
+      galleryFileInput.addEventListener("change", (e) => {
+        handleFiles(e.target.files);
+      });
+
+      imageFileInput.addEventListener("change", (e) => {
+        handleFiles(e.target.files);
+      });
+
+      removeImageBtn.addEventListener("click", () => {
+        state.imageData = null;
+        galleryFileInput.value = "";
+        imageFileInput.value = "";
+        renderImagePreview();
+      });
+
+      dropZone.addEventListener("click", (e) => {
+        if (e.target === dropZone || e.target.closest("#dropZoneText")) {
+          galleryFileInput.value = "";
+          galleryFileInput.click();
+        }
+      });
+
+      dropZone.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          galleryFileInput.value = "";
+          galleryFileInput.click();
+        }
+      });
+
+      dropZone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropZone.classList.add("border-brand-700", "bg-blue-50/40");
+      });
+
+      dropZone.addEventListener("dragleave", () => {
+        dropZone.classList.remove("border-brand-700", "bg-blue-50/40");
+      });
+
+      dropZone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("border-brand-700", "bg-blue-50/40");
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleFiles(e.dataTransfer.files);
+        }
+      });
+
+      // Paste image support (Ctrl+V / paste on mobile)
+      window.addEventListener("paste", (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i += 1) {
+          const item = items[i];
+          if (item.kind === "file" && item.type && item.type.startsWith("image/")) {
+            const pastedFile = item.getAsFile();
+            if (pastedFile) {
+              handleFiles([pastedFile]);
+              break;
+            }
+          }
+        }
+      });
+
+      form.addEventListener("submit", handleSolveSubmit);
+      followUpForm.addEventListener("submit", handleFollowUpSubmit);
+      copyResultBtn.addEventListener("click", handleCopyResult);
+      resetBtn.addEventListener("click", handleResetAll);
+    })();
+  </script>
+</body>
+</html>
+```
